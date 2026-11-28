@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (lint, tests, accuracy)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: finance-controller
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            finance-controller/backend/requirements.txt
+            finance-controller/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Unit + API tests with coverage
+        run: pytest --cov=backend --cov-report=term-missing
+
+      - name: Score the reconciliation engine against injected anomalies
+        run: |
+          python -m backend.database.seed
+          python -m backend.reconciliation.engine
+          python -m backend.reconciliation.eval
+
+  frontend:
+    name: Frontend (build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: finance-controller/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: finance-controller/frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+
+  docker:
+    name: Docker images + smoke test
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: finance-controller
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Start the stack
+        run: docker compose up -d --wait --wait-timeout 90
+
+      - name: Smoke test the running API
+        run: |
+          curl -fsS http://localhost:8000/api/health
+          summary=$(curl -fsS http://localhost:8000/api/reconciliation/summary)
+          echo "$summary"
+          test "$(echo "$summary" | jq .total_transactions)" = "100"
+          test "$(echo "$summary" | jq .exceptions)" = "11"
+          curl -fsS http://localhost:8080 | grep -qi "<div id=\"root\""
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
