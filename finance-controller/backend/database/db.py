@@ -19,6 +19,8 @@ def init_db():
     conn = get_connection()
     cur = conn.cursor()
     cur.executescript("""
+    DROP INDEX IF EXISTS idx_gateway_order;
+    DROP INDEX IF EXISTS idx_bank_utr;
     DROP TABLE IF EXISTS reconciliation_results;
     DROP TABLE IF EXISTS bank_statements;
     DROP TABLE IF EXISTS gateway_ledgers;
@@ -70,8 +72,15 @@ def init_db():
         discrepancy REAL,
         reconciliation_status TEXT NOT NULL,
         exception_reason TEXT,
-        processed_at TEXT NOT NULL
+        processed_at TEXT NOT NULL,
+        order_date TEXT,
+        product TEXT
     );
+
+    -- The engine looks up the gateway row by order and the bank rows by UTR for
+    -- every order; without these indexes each lookup is a full table scan.
+    CREATE INDEX idx_gateway_order ON gateway_ledgers(order_id);
+    CREATE INDEX idx_bank_utr ON bank_statements(utr);
     """)
     conn.commit()
     conn.close()

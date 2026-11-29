@@ -5,6 +5,17 @@ from datetime import datetime, timedelta
 from backend.database.db import init_db, get_connection, GROUND_TRUTH_PATH
 
 
+GATEWAY_FEE_RATE = 0.02   # 2% processing fee
+GST_ON_FEE_RATE = 0.18    # 18% GST charged on the fee
+
+
+def compute_fees(amount):
+    """Return (fee, tax, net_settlement) for an order amount. Shared with the Kaggle loader."""
+    fee = round(amount * GATEWAY_FEE_RATE, 2)
+    tax = round(fee * GST_ON_FEE_RATE, 2)
+    return fee, tax, round(amount - fee - tax, 2)
+
+
 def seed_database():
     init_db()
     conn = get_connection()
@@ -74,9 +85,7 @@ def seed_database():
         if i == duplicate_utr_idx:
             utr = f"UTR_2026_{duplicate_utr_idx - 1:04d}"
 
-        fee = round(amount * 0.02, 2)
-        tax = round(fee * 0.18, 2)
-        net_expected = round(amount - fee - tax, 2)
+        fee, tax, net_expected = compute_fees(amount)
         gw_status = "CAPTURED" if i not in status_mismatch_idx else "FAILED"
 
         gateway_records.append((

@@ -1,0 +1,27 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets and local config
+.env
+**/.env
+
+# Generated data (recreated by seed.py / the Kaggle loader)
+*.db
+**/ground_truth.json
+finance-controller/data/*.csv
+
+# Node
+node_modules/
+dist/
+
+# Editors / OS
+.vscode/
+.DS_Store
+Thumbs.db
