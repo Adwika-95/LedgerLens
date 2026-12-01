@@ -17,30 +17,33 @@ from backend.agent.validator import validate_sql, UnsafeQueryError
 
 # Look in finance-controller/.env (original location) and backend/.env (what the
 # README documents). Variables already set in the environment win.
-_BACKEND_DIR = Path(__file__).resolve().parent.parent
-for _env_file in (_BACKEND_DIR.parent / ".env", _BACKEND_DIR / ".env"):
-    load_dotenv(dotenv_path=_env_file)
+# ============================================================
+# ENVIRONMENT + GEMINI CLIENT
+# ============================================================
 
-MODEL_NAME = "gemini-2.5-flash"
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
+_ENV_PATH = _BACKEND_DIR / ".env"
+
+load_dotenv(dotenv_path=_ENV_PATH)
+
+MODEL_NAME = "gemini-3.8-flash"
 
 _client = None
 
 
 def _get_client():
-    """Create the Gemini client on first use.
-
-    Doing this at import time meant the whole API (and every test) crashed
-    without a key, even for routes that never call Gemini.
-    """
     global _client
+
     if _client is None:
-        api_key = os.getenv("GEMINI_API_KEY")
+        api_key = os.getenv("GEMINI_API_KEY", "").strip()
+
         if not api_key:
             raise RuntimeError(
-                "GEMINI_API_KEY is not set. Copy backend/.env.example to "
-                "backend/.env and add your key."
+                f"GEMINI_API_KEY not found. Check this file: {_ENV_PATH}"
             )
+
         _client = genai.Client(api_key=api_key)
+
     return _client
 
 
